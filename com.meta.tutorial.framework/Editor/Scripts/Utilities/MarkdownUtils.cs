@@ -1,5 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using Meta.Tutorial.Framework.Hub.UIComponents;
 using UnityEditor;
@@ -20,6 +21,20 @@ namespace Meta.Tutorial.Framework.Hub.Utilities
         public static string ParseMarkdown(string markdown)
         {
             markdown = markdown.Trim();
+
+            // Inline code. Its content waits in a placeholder until the end so the rules below don't parse it.
+            // Fenced code blocks are matched too and returned unchanged, leaving their backticks to the code block rule.
+            var inlineCode = new List<string>();
+            markdown = Regex.Replace(markdown, @"(?s)```.*?```|(?<!`)`([^`\n]+)`(?!`)", m =>
+            {
+                if (!m.Groups[1].Success)
+                {
+                    return m.Value;
+                }
+
+                inlineCode.Add(m.Groups[1].Value);
+                return $"<color={Styles.CodeBlockTextColorHex}>\u001A{inlineCode.Count - 1}\u001A</color>";
+            });
 
             // Bold
             markdown = Regex.Replace(markdown, @"(^|[^a-zA-Z0-9&])\*\*(.*?)\*\*([^a-zA-Z0-9&]|$)", "$1<b>$2</b>$3", RegexOptions.Multiline);
@@ -84,6 +99,10 @@ namespace Meta.Tutorial.Framework.Hub.Utilities
 
             // Ordered lists
             // markdown = Regex.Replace(markdown, @"^(\d+)\.\s(.*?)$", "$1. $2", RegexOptions.Multiline);
+
+            // Inline code content
+            markdown = Regex.Replace(markdown, @"\u001A(\d+)\u001A", m =>
+                int.TryParse(m.Groups[1].Value, out var index) && index < inlineCode.Count ? inlineCode[index] : m.Value);
 
             return markdown.TrimEnd();
         }
